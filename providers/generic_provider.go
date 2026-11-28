@@ -317,6 +317,12 @@ func (p *GenericProvider) parseOpenAIResponse(body []byte) (string, error) {
 				FunctionCall struct {
 					Arguments string `json:"arguments"`
 				} `json:"function_call"`
+				ToolCalls []struct {
+					Type     string `json:"type"`
+					Function struct {
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
 			} `json:"message"`
 			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
@@ -337,12 +343,20 @@ func (p *GenericProvider) parseOpenAIResponse(body []byte) (string, error) {
 		return "", fmt.Errorf("empty response from API")
 	}
 
-	// Check for function calling response
-	if response.Choices[0].Message.FunctionCall.Arguments != "" {
-		return response.Choices[0].Message.FunctionCall.Arguments, nil
+	message := response.Choices[0].Message
+	if message.FunctionCall.Arguments != "" {
+		return message.FunctionCall.Arguments, nil
 	}
 
-	return response.Choices[0].Message.Content, nil
+	// A schema request uses one formatter and expects one JSON value.
+	if len(message.ToolCalls) == 1 {
+		call := message.ToolCalls[0]
+		if call.Type == "function" && call.Function.Arguments != "" {
+			return call.Function.Arguments, nil
+		}
+	}
+
+	return message.Content, nil
 }
 
 func (p *GenericProvider) handleOpenAIFunctionCalls(body []byte) ([]byte, error) {
