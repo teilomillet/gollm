@@ -241,6 +241,38 @@ func TestGenericProviderResponseParsing(t *testing.T) {
 		assert.Equal(t, "This is a test response", text)
 	})
 
+	t.Run("Parse OpenAI function arguments", func(t *testing.T) {
+		tests := []struct {
+			name    string
+			message string
+			want    string
+		}{
+			{
+				name:    "single tool call",
+				message: `{"content":null,"tool_calls":[{"type":"function","function":{"name":"output_formatter","arguments":"{\"city\":\"Paris\"}"}}]}`,
+				want:    `{"city":"Paris"}`,
+			},
+			{
+				name:    "legacy function call",
+				message: `{"content":null,"function_call":{"name":"output_formatter","arguments":"{\"city\":\"Paris\"}"}}`,
+				want:    `{"city":"Paris"}`,
+			},
+			{
+				name:    "multiple tool calls retain content",
+				message: `{"content":"two calls","tool_calls":[{"type":"function","function":{"arguments":"{}"}},{"type":"function","function":{"arguments":"{}"}}]}`,
+				want:    "two calls",
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				body := []byte(`{"choices":[{"message":` + tt.message + `}]}`)
+				text, err := openAIProvider.ParseResponse(body)
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, text)
+			})
+		}
+	})
+
 	t.Run("Parse Anthropic response correctly", func(t *testing.T) {
 		// Mock Anthropic-style response
 		responseJSON := `{
