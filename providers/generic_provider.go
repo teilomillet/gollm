@@ -81,8 +81,14 @@ func (p *GenericProvider) Endpoint() string {
 		return p.extraEndpoint
 	}
 
-	// If endpoint contains parameters like {model}, replace them
+	// If endpoint contains parameters like {model}, replace them.
 	endpoint := p.config.Endpoint
+	if endpoint == "" && p.config.BaseURL != "" {
+		endpoint = strings.TrimRight(p.config.BaseURL, "/")
+		if p.config.RequestPath != "" {
+			endpoint += "/" + strings.TrimLeft(p.config.RequestPath, "/")
+		}
+	}
 
 	// Replace {model} placeholder if present
 	endpoint = strings.Replace(endpoint, "{model}", p.model, -1)
@@ -274,14 +280,21 @@ func (p *GenericProvider) prepareOpenAIRequest(prompt string, options map[string
 
 	// Set model
 	requestOptions["model"] = p.model
+	images, hasImages := requestOptions["images"].([]types.ContentPart)
+	delete(requestOptions, "images")
 
 	// Handle messages format
 	if _, ok := requestOptions["messages"]; !ok {
-		// Convert simple prompt to messages format
+		content := interface{}(prompt)
+		if hasImages && len(images) > 0 {
+			multimodalContent := []map[string]interface{}{{"type": "text", "text": prompt}}
+			multimodalContent = append(multimodalContent, ConvertImagesToOpenAIContent(images)...)
+			content = multimodalContent
+		}
 		requestOptions["messages"] = []map[string]interface{}{
 			{
 				"role":    "user",
-				"content": prompt,
+				"content": content,
 			},
 		}
 	}
@@ -399,14 +412,21 @@ func (p *GenericProvider) prepareAnthropicRequest(prompt string, options map[str
 
 	// Set model
 	requestOptions["model"] = p.model
+	images, hasImages := requestOptions["images"].([]types.ContentPart)
+	delete(requestOptions, "images")
 
 	// Handle messages format
 	if _, ok := requestOptions["messages"]; !ok {
-		// Convert simple prompt to messages format
+		content := interface{}(prompt)
+		if hasImages && len(images) > 0 {
+			multimodalContent := ConvertImagesToAnthropicContent(images)
+			multimodalContent = append(multimodalContent, map[string]interface{}{"type": "text", "text": prompt})
+			content = multimodalContent
+		}
 		requestOptions["messages"] = []map[string]interface{}{
 			{
 				"role":    "user",
-				"content": prompt,
+				"content": content,
 			},
 		}
 	}
@@ -445,6 +465,7 @@ func (p *GenericProvider) prepareAnthropicStructuredRequest(prompt string, optio
 func (p *GenericProvider) parseAnthropicResponse(body []byte) (string, error) {
 	var response struct {
 		Content []struct {
+			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
 		Error struct {
@@ -464,7 +485,14 @@ func (p *GenericProvider) parseAnthropicResponse(body []byte) (string, error) {
 		return "", fmt.Errorf("empty response from API")
 	}
 
-	return response.Content[0].Text, nil
+	var text strings.Builder
+	for _, block := range response.Content {
+		// Some compatible endpoints omit the type on text blocks.
+		if block.Type == "text" || block.Type == "" {
+			text.WriteString(block.Text)
+		}
+	}
+	return text.String(), nil
 }
 
 func (p *GenericProvider) parseAnthropicStreamResponse(chunk []byte) (string, error) {
@@ -482,7 +510,11 @@ func (p *GenericProvider) parseAnthropicStreamResponse(chunk []byte) (string, er
 	}
 
 	var response struct {
-		Type    string `json:"type"`
+		Type  string `json:"type"`
+		Delta struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"delta"`
 		Content []struct {
 			Text string `json:"text"`
 		} `json:"content"`
@@ -492,8 +524,14 @@ func (p *GenericProvider) parseAnthropicStreamResponse(chunk []byte) (string, er
 		return "", err
 	}
 
-	if response.Type == "content_block_delta" && len(response.Content) > 0 {
-		return response.Content[0].Text, nil
+	if response.Type == "content_block_delta" {
+		if response.Delta.Type == "text_delta" {
+			return response.Delta.Text, nil
+		}
+		// Older compatible streams supply content instead of a typed delta.
+		if response.Delta.Type == "" && len(response.Content) > 0 {
+			return response.Content[0].Text, nil
+		}
 	}
 
 	return "", nil
