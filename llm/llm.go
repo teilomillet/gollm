@@ -285,10 +285,10 @@ func (l *LLMImpl) attemptGenerate(ctx context.Context, prompt *Prompt) (string, 
 		return "", NewLLMError(ErrorTypeRequest, "failed to create request", err)
 	}
 
-	l.logger.Debug("Full API request", "method", req.Method, "url", req.URL.String(), "headers", req.Header, "body", string(reqBody))
+	l.logger.Debug("Full API request", "method", req.Method, "url", req.URL.String(), "body", string(reqBody))
 	for k, v := range l.Provider.Headers() {
 		req.Header.Set(k, v)
-		l.logger.Debug("Request header", "provider", l.Provider.Name(), "key", k, "value", v)
+		l.logger.Debug("Request header", "provider", l.Provider.Name(), "key", k)
 	}
 	resp, err := l.client.Do(req)
 	if err != nil {

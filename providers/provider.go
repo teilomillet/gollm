@@ -188,6 +188,7 @@ func NewProviderRegistry(providerNames ...string) *ProviderRegistry {
 		"aliyun":        NewAliyunProvider,
 		"lmstudio":      NewLMStudioProvider,
 		"openrouter":    NewOpenRouterProvider,
+		"lunomi":        NewLunomiProvider,
 		"lambda":        NewLambdaProvider,
 		"bedrock":       NewBedrockProvider,
 		"vllm":          NewVLLMProvider,
@@ -293,6 +294,17 @@ func NewProviderRegistry(providerNames ...string) *ProviderRegistry {
 			AuthPrefix:        "Bearer ",
 			RequiredHeaders:   map[string]string{"Content-Type": "application/json"},
 			SupportsSchema:    true,
+			SupportsStreaming: true,
+		},
+		"lunomi": {
+			Name:            "lunomi",
+			Type:            TypeOpenAI,
+			Endpoint:        "https://api.lunomi.io/v1/chat/completions",
+			AuthHeader:      "Authorization",
+			AuthPrefix:      "Bearer ",
+			RequiredHeaders: map[string]string{"Content-Type": "application/json"},
+			// GenericProvider sends legacy functions for schemas. Only advertise chat.
+			SupportsSchema:    false,
 			SupportsStreaming: true,
 		},
 		"lambda": {

@@ -65,6 +65,7 @@
 
 - **OpenAI**: GPT-4o, GPT-4, GPT-3.5 Turbo
 - **Anthropic**: Claude 3 (Opus, Sonnet, Haiku), Claude 2.1
+- **[Lunomi](https://lunomi.io/docs)**: OpenAI-compatible text chat and streaming. Use `gollm.SetProvider("lunomi")`, `gollm.SetAPIKey(os.Getenv("LUNOMI_API_KEY"))`, and `gollm.SetModel("deepseek-v4.1-flash-uncensored-nothink")` for direct answers. Use the exact model ID without a provider prefix.
 - **Groq**: Llama-3, Mixtral models with high-speed inference
 - **Ollama**: Local models support (Llama-3, Mistral, etc.)
 - **Mistral**: Mistral Large, Mistral Medium

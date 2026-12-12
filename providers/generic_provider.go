@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"strings"
 
@@ -39,6 +40,7 @@ type GenericProvider struct {
 // Returns:
 //   - A configured Provider instance
 func NewGenericProvider(apiKey, model, providerName string, extraHeaders map[string]string) Provider {
+	extraHeaders = maps.Clone(extraHeaders)
 	if extraHeaders == nil {
 		extraHeaders = make(map[string]string)
 	}
@@ -53,7 +55,9 @@ func NewGenericProvider(apiKey, model, providerName string, extraHeaders map[str
 	// Check for azure_endpoint in extraHeaders (used for Azure OpenAI)
 	var customEndpoint string
 	if endpoint, ok := extraHeaders["azure_endpoint"]; ok {
-		customEndpoint = endpoint
+		if providerName == "azure-openai" {
+			customEndpoint = endpoint
+		}
 		delete(extraHeaders, "azure_endpoint") // Remove so it's not sent as HTTP header
 	}
 
@@ -130,7 +134,7 @@ func (p *GenericProvider) Headers() map[string]string {
 		headers[k] = v
 	}
 
-	p.logger.Debug("Headers prepared", "headers", headers)
+	p.logger.Debug("Headers prepared", "count", len(headers))
 	return headers
 }
 
