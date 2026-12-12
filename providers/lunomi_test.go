@@ -7,6 +7,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLunomiHeaderIsolation(t *testing.T) {
+	headers := map[string]string{"azure_endpoint": "unused", "X-Test": "initial"}
+	p := NewLunomiProvider("test-key", "test-model", headers)
+	require.Equal(t, "unused", headers["azure_endpoint"])
+	headers["X-Test"] = "changed"
+	require.Equal(t, "initial", p.Headers()["X-Test"])
+	require.NotContains(t, p.Headers(), "azure_endpoint")
+	require.Equal(t, "https://api.lunomi.io/v1/chat/completions", p.Endpoint())
+}
+
 func TestLunomiChat(t *testing.T) {
 	r := NewProviderRegistry("lunomi")
 	for _, model := range []string{
